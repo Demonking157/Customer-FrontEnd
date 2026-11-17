@@ -31,14 +31,24 @@ jobs:
       - name: Test and build frontend
         working-directory: frontend
         run: npm test && npm run build
-      - name: Cross-repository contract, API and DB impact check
+            - name: Cross-repository contract, API and DB impact check
         working-directory: frontend
-        env: {BACKEND_PATH: ../backend}
+        env:
+          BACKEND_PATH: ../backend
         run: node scripts/cross-repo-impact.js
-      - name: Upload impact report
-        if: always()
-        uses: actions/upload-artifact@v4
-        with: {name: frontend-impact-report, path: frontend/impact-report.json, if-no-files-found: warn}
+
+      - name: Build AI impact context
+        working-directory: frontend
+        run: node scripts/build-ai-context.js
+
+      - name: Verify AI impact context
+        run: |
+          echo "Checking generated AI context..."
+          ls -la frontend
+          test -f frontend/impact-context.json
+          echo "impact-context.json found"
+          cat frontend/impact-context.json
+
       - name: Install Copilot CLI
         run: npm install -g @github/copilot
 
@@ -48,7 +58,28 @@ jobs:
         with:
           prompt-file: frontend/.github/prompts/impact-analysis.prompt.yml
           file_input: |
-            impact_context: ./frontend/impact-context.json
+            impact_context: frontend/impact-context.json
           model: gpt-4.1
         env:
           COPILOT_GITHUB_TOKEN: ${{ secrets.COPILOT_PAT }}
+
+      - name: Save LLM impact result
+        run: |
+          cp "${{ steps.llm.outputs.response-file }}" \
+             frontend/llm-impact-result.json
+
+      - name: Display LLM impact result
+        run: |
+          echo "===== LLM IMPACT ANALYSIS ====="
+          cat frontend/llm-impact-result.json
+
+      - name: Upload impact reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-impact-analysis
+          path: |
+            frontend/impact-report.json
+            frontend/impact-context.json
+            frontend/llm-impact-result.json
+          if-no-files-found: warn
