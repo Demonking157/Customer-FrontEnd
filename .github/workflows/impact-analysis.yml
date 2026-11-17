@@ -16,7 +16,7 @@ jobs:
       - name: Checkout backend
         uses: actions/checkout@v4
         with:
-          repository: Demonking157/customer-form-backend
+          repository: Demonking157/Customer-Backend
           token: ${{ secrets.CROSS_REPO_TOKEN || github.token }}
           path: backend
       - name: Setup Node.js
@@ -39,3 +39,16 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with: {name: frontend-impact-report, path: frontend/impact-report.json, if-no-files-found: warn}
+      - name: Install Copilot CLI
+        run: npm install -g @github/copilot
+
+      - name: Run LLM impact analysis
+        id: llm
+        uses: actions/ai-inference@v1
+        with:
+          prompt-file: frontend/.github/prompts/impact-analysis.prompt.yml
+          file_input: |
+            impact_context: ./frontend/impact-context.json
+          model: gpt-4.1
+        env:
+          COPILOT_GITHUB_TOKEN: ${{ secrets.COPILOT_PAT }}
