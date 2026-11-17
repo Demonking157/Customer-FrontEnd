@@ -16,7 +16,7 @@ jobs:
 
     steps:
       # ============================================================
-      # CHECKOUT FRONTEND
+      # 1. CHECKOUT FRONTEND
       # ============================================================
 
       - name: Checkout frontend
@@ -26,7 +26,7 @@ jobs:
           fetch-depth: 0
 
       # ============================================================
-      # CHECKOUT BACKEND
+      # 2. CHECKOUT BACKEND
       # ============================================================
 
       - name: Checkout backend
@@ -38,7 +38,7 @@ jobs:
           fetch-depth: 0
 
       # ============================================================
-      # SETUP NODE
+      # 3. SETUP NODE
       # ============================================================
 
       - name: Setup Node.js
@@ -49,19 +49,23 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
 
       # ============================================================
-      # INSTALL DEPENDENCIES
+      # 4. INSTALL FRONTEND
       # ============================================================
 
       - name: Install frontend dependencies
         working-directory: frontend
         run: npm ci
 
+      # ============================================================
+      # 5. INSTALL BACKEND
+      # ============================================================
+
       - name: Install backend dependencies
         working-directory: backend
         run: npm ci
 
       # ============================================================
-      # FRONTEND TEST + BUILD
+      # 6. TEST AND BUILD FRONTEND
       # ============================================================
 
       - name: Test and build frontend
@@ -71,7 +75,7 @@ jobs:
           npm run build
 
       # ============================================================
-      # DETERMINISTIC CROSS-REPOSITORY ANALYSIS
+      # 7. DETERMINISTIC CROSS-REPOSITORY ANALYSIS
       # ============================================================
 
       - name: Run deterministic impact analysis
@@ -81,7 +85,7 @@ jobs:
         run: node scripts/cross-repo-impact.js
 
       # ============================================================
-      # VERIFY DETERMINISTIC RESULT
+      # 8. VERIFY DETERMINISTIC RESULT
       # ============================================================
 
       - name: Verify deterministic impact report
@@ -97,7 +101,7 @@ jobs:
           cat frontend/impact-report.json
 
       # ============================================================
-      # BUILD LLM CONTEXT
+      # 9. BUILD LLM CONTEXT
       # ============================================================
 
       - name: Build AI impact context
@@ -105,7 +109,7 @@ jobs:
         run: node scripts/build-ai-context.js
 
       # ============================================================
-      # VERIFY LLM CONTEXT
+      # 10. VERIFY LLM CONTEXT
       # ============================================================
 
       - name: Verify AI impact context
@@ -121,18 +125,19 @@ jobs:
           cat frontend/impact-context.json
 
       # ============================================================
-      # BUILD FINAL TEXT PROMPT
+      # 11. BUILD FINAL TEXT PROMPT
       # ============================================================
 
       - name: Create complete AI prompt
         run: |
+          echo "Creating Copilot impact-analysis prompt..."
+
           test -f frontend/.github/prompts/impact-analysis.txt
 
           cat frontend/.github/prompts/impact-analysis.txt \
             > frontend/final-ai-prompt.txt
 
           echo "" >> frontend/final-ai-prompt.txt
-
           echo "======================================" \
             >> frontend/final-ai-prompt.txt
 
@@ -150,45 +155,61 @@ jobs:
           echo ""
           echo "Final AI prompt created successfully."
 
+          test -s frontend/final-ai-prompt.txt
+
       # ============================================================
-      # INSTALL COPILOT CLI
+      # 12. INSTALL GITHUB COPILOT CLI
       # ============================================================
 
       - name: Install GitHub Copilot CLI
         run: |
           npm install -g @github/copilot
+
+          echo "Installed Copilot CLI version:"
           copilot --version
 
       # ============================================================
-      # LLM IMPACT ANALYSIS
+      # 13. TEST COPILOT AUTHENTICATION
+      # ============================================================
+
+      - name: Test Copilot authentication
+        env:
+          COPILOT_GITHUB_TOKEN: ${{ secrets.COPILOT_PAT }}
+        run: |
+          echo "Testing Copilot authentication..."
+
+          copilot \
+            -p "Reply with exactly COPILOT_AUTH_OK" \
+            -s \
+            --no-ask-user \
+            --model gpt-4.1
+
+      # ============================================================
+      # 14. RUN REAL LLM IMPACT ANALYSIS
       # ============================================================
 
       - name: Run LLM impact analysis
-        id: llm
-        uses: actions/ai-inference@v3
-        with:
-          prompt-file: frontend/final-ai-prompt.txt
-          model: gpt-4.1
-          provider: copilot
+        working-directory: frontend
         env:
           COPILOT_GITHUB_TOKEN: ${{ secrets.COPILOT_PAT }}
-
-      # ============================================================
-      # SAVE LLM RESULT
-      # ============================================================
-
-      - name: Save LLM impact result
         run: |
-          echo "Copilot response file:"
-          echo "${{ steps.llm.outputs.response-file }}"
+          echo "Running Copilot cross-repository impact analysis..."
 
-          cp "${{ steps.llm.outputs.response-file }}" \
-            frontend/llm-impact-result.json
+          copilot \
+            -p "$(cat final-ai-prompt.txt)" \
+            -s \
+            --no-ask-user \
+            --model gpt-4.1 \
+            > llm-impact-result.json
 
-          test -f frontend/llm-impact-result.json
+          echo "Checking Copilot output..."
+
+          test -s llm-impact-result.json
+
+          echo "LLM impact analysis completed."
 
       # ============================================================
-      # DISPLAY LLM RESULT
+      # 15. DISPLAY LLM RESULT
       # ============================================================
 
       - name: Display LLM impact result
@@ -200,7 +221,7 @@ jobs:
           cat frontend/llm-impact-result.json
 
       # ============================================================
-      # UPLOAD RESULTS
+      # 16. UPLOAD RESULTS
       # ============================================================
 
       - name: Upload impact analysis results
