@@ -2,11 +2,18 @@ import { useState } from 'react';
 import { submitCustomer } from './api.js';
 const initial = { fullName: '', email: '', phone: '', dateOfBirth: '', address: '', city: '', state: '', postalCode: '', occupation: '', annualIncome: '' };
 const fields = [
-    ['fullName', 'Full name', 'text'], ['email', 'Email', 'email'], ['phone', 'Phone', 'tel'], ['dateOfBirth', 'Date of birth', 'date'],
-    ['address', 'Address', 'text'], ['city', 'City', 'text'], ['state', 'State', 'text'], ['postalCode', 'Postal code', 'text'],
-//     ['occupation', 'Occupation', 'text'], ['annualIncome', 'Annual income', 'number']
-// ];
+  ['fullName', 'Full name', 'text'],
+  ['email', 'Email', 'email'],
+  ['phone', 'Phone', 'tel'],
+  ['dateOfBirth', 'Date of birth', 'date'],
+  ['address', 'Address', 'text'],
+  ['city', 'City', 'text'],
+  ['state', 'State', 'text'],
+  ['postalCode', 'Postal code', 'text'],
+  ['occupation', 'Occupation', 'text'],
+  ['annualIncome', 'Annual income', 'number']
 ];
+
 export default function App() {
     const [form, setForm] = useState(initial); const [status, setStatus] = useState({ kind: '', message: '' }); const [busy, setBusy] = useState(false);
     const change = e => setForm(v => ({ ...v, [e.target.name]: e.target.value }));
