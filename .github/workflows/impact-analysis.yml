@@ -1,37 +1,52 @@
 name: Cross-repository impact analysis
+
 on:
   pull_request:
   push:
-    branches-ignore: [main]
+    branches-ignore:
+      - main
   workflow_dispatch:
+
 permissions:
   contents: read
+
 jobs:
   impact-analysis:
     runs-on: ubuntu-latest
+
     steps:
       - name: Checkout frontend
         uses: actions/checkout@v4
-        with: {path: frontend}
+        with:
+          path: frontend
+
       - name: Checkout backend
         uses: actions/checkout@v4
         with:
           repository: Demonking157/Customer-Backend
           token: ${{ secrets.CROSS_REPO_TOKEN || github.token }}
           path: backend
+
       - name: Setup Node.js
         uses: actions/setup-node@v4
-        with: {node-version: 22, cache: npm, cache-dependency-path: frontend/package-lock.json}
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
       - name: Install frontend
         working-directory: frontend
         run: npm ci
+
       - name: Install backend
         working-directory: backend
         run: npm ci
+
       - name: Test and build frontend
         working-directory: frontend
         run: npm test && npm run build
-            - name: Cross-repository contract, API and DB impact check
+
+      - name: Cross-repository contract, API and DB impact check
         working-directory: frontend
         env:
           BACKEND_PATH: ../backend
@@ -65,8 +80,7 @@ jobs:
 
       - name: Save LLM impact result
         run: |
-          cp "${{ steps.llm.outputs.response-file }}" \
-             frontend/llm-impact-result.json
+          cp "${{ steps.llm.outputs.response-file }}" frontend/llm-impact-result.json
 
       - name: Display LLM impact result
         run: |
