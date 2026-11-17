@@ -174,7 +174,7 @@ jobs:
 
       - name: Test Copilot authentication
         env:
-          COPILOT_GITHUB_TOKEN: ${{ secrets.COPILOT_PAT }}
+          COPILOT_GITHUB_TOKEN: ${{ github.token }}
         run: |
           echo "Testing Copilot authentication..."
 
@@ -191,7 +191,7 @@ jobs:
       - name: Run LLM impact analysis
         working-directory: frontend
         env:
-          COPILOT_GITHUB_TOKEN: ${{ secrets.COPILOT_PAT }}
+          COPILOT_GITHUB_TOKEN: ${{ github.token }}
         run: |
           echo "Running Copilot cross-repository impact analysis..."
 
