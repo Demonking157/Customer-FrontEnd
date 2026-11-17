@@ -1,54 +1,237 @@
 name: Cross-repository impact analysis
+
 on:
   pull_request:
   push:
-    branches-ignore: [main]
+    branches-ignore:
+      - main
   workflow_dispatch:
+
 permissions:
   contents: read
+
 jobs:
   impact-analysis:
     runs-on: ubuntu-latest
+
     steps:
+      # ============================================================
+      # 1. CHECKOUT FRONTEND
+      # ============================================================
+
       - name: Checkout frontend
-        uses: actions/checkout@v4
-        with: {path: frontend}
+        uses: actions/checkout@v6
+        with:
+          path: frontend
+          fetch-depth: 0
+
+      # ============================================================
+      # 2. CHECKOUT BACKEND
+      # ============================================================
+
       - name: Checkout backend
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         with:
           repository: Demonking157/Customer-Backend
-          token: ${{ secrets.CROSS_REPO_TOKEN || github.token }}
+          token: ${{ secrets.CROSS_REPO_TOKEN }}
           path: backend
+          fetch-depth: 0
+
+      # ============================================================
+      # 3. SETUP NODE
+      # ============================================================
+
       - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with: {node-version: 22, cache: npm, cache-dependency-path: frontend/package-lock.json}
-      - name: Install frontend
+        uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      # ============================================================
+      # 4. INSTALL FRONTEND
+      # ============================================================
+
+      - name: Install frontend dependencies
         working-directory: frontend
         run: npm ci
-      - name: Install backend
+
+      # ============================================================
+      # 5. INSTALL BACKEND
+      # ============================================================
+
+      - name: Install backend dependencies
         working-directory: backend
         run: npm ci
+
+      # ============================================================
+      # 6. TEST AND BUILD FRONTEND
+      # ============================================================
+
       - name: Test and build frontend
         working-directory: frontend
-        run: npm test && npm run build
-      - name: Cross-repository contract, API and DB impact check
+        run: |
+          npm test
+          npm run build
+
+      # ============================================================
+      # 7. DETERMINISTIC CROSS-REPOSITORY ANALYSIS
+      # ============================================================
+
+      - name: Run deterministic impact analysis
         working-directory: frontend
-        env: {BACKEND_PATH: ../backend}
+        env:
+          BACKEND_PATH: ../backend
         run: node scripts/cross-repo-impact.js
-      - name: Upload impact report
-        if: always()
-        uses: actions/upload-artifact@v4
-        with: {name: frontend-impact-report, path: frontend/impact-report.json, if-no-files-found: warn}
-      - name: Install Copilot CLI
-        run: npm install -g @github/copilot
+
+      # ============================================================
+      # 8. VERIFY DETERMINISTIC RESULT
+      # ============================================================
+
+      - name: Verify deterministic impact report
+        run: |
+          echo "Checking deterministic impact report..."
+
+          test -f frontend/impact-report.json
+
+          echo "======================================"
+          echo "DETERMINISTIC IMPACT ANALYSIS"
+          echo "======================================"
+
+          cat frontend/impact-report.json
+
+      # ============================================================
+      # 9. BUILD LLM CONTEXT
+      # ============================================================
+
+      - name: Build AI impact context
+        working-directory: frontend
+        run: node scripts/build-ai-context.js
+
+      # ============================================================
+      # 10. VERIFY LLM CONTEXT
+      # ============================================================
+
+      - name: Verify AI impact context
+        run: |
+          echo "Checking AI impact context..."
+
+          test -f frontend/impact-context.json
+
+          echo "======================================"
+          echo "AI IMPACT CONTEXT"
+          echo "======================================"
+
+          cat frontend/impact-context.json
+
+      # ============================================================
+      # 11. BUILD FINAL TEXT PROMPT
+      # ============================================================
+
+      - name: Create complete AI prompt
+        run: |
+          echo "Creating Copilot impact-analysis prompt..."
+
+          test -f frontend/.github/prompts/impact-analysis.txt
+
+          cat frontend/.github/prompts/impact-analysis.txt \
+            > frontend/final-ai-prompt.txt
+
+          echo "" >> frontend/final-ai-prompt.txt
+          echo "======================================" \
+            >> frontend/final-ai-prompt.txt
+
+          echo "CROSS-REPOSITORY IMPACT CONTEXT" \
+            >> frontend/final-ai-prompt.txt
+
+          echo "======================================" \
+            >> frontend/final-ai-prompt.txt
+
+          echo "" >> frontend/final-ai-prompt.txt
+
+          cat frontend/impact-context.json \
+            >> frontend/final-ai-prompt.txt
+
+          echo ""
+          echo "Final AI prompt created successfully."
+
+          test -s frontend/final-ai-prompt.txt
+
+      # ============================================================
+      # 12. INSTALL GITHUB COPILOT CLI
+      # ============================================================
+
+      - name: Install GitHub Copilot CLI
+        run: |
+          npm install -g @github/copilot
+
+          echo "Installed Copilot CLI version:"
+          copilot --version
+
+      # ============================================================
+      # 13. TEST COPILOT AUTHENTICATION
+      # ============================================================
+
+      - name: Test Copilot authentication
+        env:
+          COPILOT_GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          echo "Testing Copilot authentication..."
+
+          copilot \
+            -p "Reply with exactly COPILOT_AUTH_OK" \
+            -s \
+            --no-ask-user \
+            --model gpt-4.1
+
+      # ============================================================
+      # 14. RUN REAL LLM IMPACT ANALYSIS
+      # ============================================================
 
       - name: Run LLM impact analysis
-        id: llm
-        uses: actions/ai-inference@v1
-        with:
-          prompt-file: frontend/.github/prompts/impact-analysis.prompt.yml
-          file_input: |
-            impact_context: ./frontend/impact-context.json
-          model: gpt-4.1
+        working-directory: frontend
         env:
-          COPILOT_GITHUB_TOKEN: ${{ secrets.COPILOT_PAT }}
+          COPILOT_GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          echo "Running Copilot cross-repository impact analysis..."
+
+          copilot \
+            -p "$(cat final-ai-prompt.txt)" \
+            -s \
+            --no-ask-user \
+            --model gpt-4.1 \
+            > llm-impact-result.json
+
+          echo "Checking Copilot output..."
+
+          test -s llm-impact-result.json
+
+          echo "LLM impact analysis completed."
+
+      # ============================================================
+      # 15. DISPLAY LLM RESULT
+      # ============================================================
+
+      - name: Display LLM impact result
+        run: |
+          echo "======================================"
+          echo "LLM IMPACT ANALYSIS"
+          echo "======================================"
+
+          cat frontend/llm-impact-result.json
+
+      # ============================================================
+      # 16. UPLOAD RESULTS
+      # ============================================================
+
+      - name: Upload impact analysis results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-impact-analysis
+          path: |
+            frontend/impact-report.json
+            frontend/impact-context.json
+            frontend/final-ai-prompt.txt
+            frontend/llm-impact-result.json
+          if-no-files-found: warn
